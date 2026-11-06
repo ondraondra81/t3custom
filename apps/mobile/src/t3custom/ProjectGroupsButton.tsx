@@ -9,6 +9,7 @@ import { randomUUID } from "expo-crypto";
 import { useState } from "react";
 import { FlatList, Modal, Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { withUniwind } from "uniwind";
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
@@ -25,6 +26,8 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
 import { mobileGroupRows, type GroupTreeRow } from "./projectGroupsTree";
 import { useProjectGroups } from "./useProjectGroups";
+
+const ThemedSafeAreaView = withUniwind(SafeAreaView);
 
 export function ProjectGroupsButton() {
   const configs = useServerConfigs();
@@ -52,7 +55,7 @@ export function ProjectGroupsButton() {
         presentationStyle="pageSheet"
         onRequestClose={() => setOpen(false)}
       >
-        <SafeAreaView className="flex-1 bg-screen" edges={["top", "bottom"]}>
+        <ThemedSafeAreaView className="flex-1 bg-screen" edges={["top", "bottom"]}>
           <View className="flex-row items-center justify-between px-4 py-2">
             <AppText className="text-xl font-t3-medium text-foreground">Project groups</AppText>
             <Button label="Done" tone="text" onPress={() => setOpen(false)} />
@@ -83,7 +86,7 @@ export function ProjectGroupsButton() {
               onOpenThread={openThread}
             />
           ) : null}
-        </SafeAreaView>
+        </ThemedSafeAreaView>
       </Modal>
     </>
   );
