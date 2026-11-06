@@ -6,10 +6,10 @@ import {
 } from "@t3tools/client-runtime/t3custom/projectGroups";
 import type { ProjectGroup } from "@t3tools/contracts/t3custom/projectGroups";
 import { randomUUID } from "expo-crypto";
-import { useState } from "react";
-import { FlatList, Modal, Pressable, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { withUniwind } from "uniwind";
+import { useState, type ReactNode } from "react";
+import { FlatList, Pressable, View, type FlatListProps } from "react-native";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { NativeScrollView } from "../native/NativeScrollViewMarker";
 import { AppText } from "../components/ui/AppText";
 import { Button } from "../components/ui/Button";
 import { IconButton } from "../components/ui/IconButton";
@@ -27,47 +27,62 @@ import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelect
 import { mobileGroupRows, type GroupTreeRow } from "./projectGroupsTree";
 import { useProjectGroups } from "./useProjectGroups";
 
-const ThemedSafeAreaView = withUniwind(SafeAreaView);
-
-export function ProjectGroupsButton() {
+export function useProjectGroupEnvironments(selectedEnvironmentId: EnvironmentId | null) {
   const configs = useServerConfigs();
-  const environments = useWorkspaceEnvironments().filter(
+  return useWorkspaceEnvironments().filter(
     (environment) =>
+      (selectedEnvironmentId === null || environment.environmentId === selectedEnvironmentId) &&
       configs.get(environment.environmentId)?.environment.capabilities.t3customProjectGroups ===
-      true,
+        true,
   );
-  const [open, setOpen] = useState(false);
+}
+
+type NavigationScrollProps = Pick<
+  FlatListProps<GroupTreeRow>,
+  "renderScrollComponent" | "contentContainerStyle"
+>;
+
+export function ProjectGroupsNavigation(props: {
+  environments: ReturnType<typeof useProjectGroupEnvironments>;
+  onShowRecent: () => void;
+  onSelectThread: (thread: EnvironmentThreadShell) => void;
+  pendingCount: number;
+  selectedThreadKey: string | null;
+  scrollProps?: NavigationScrollProps | undefined;
+}) {
   const [selected, setSelected] = useState<EnvironmentId | null>(null);
   const environment =
-    environments.find((entry) => entry.environmentId === selected) ?? environments[0];
+    props.environments.find((entry) => entry.environmentId === selected) ?? props.environments[0];
+  const threads = useNavigationThreadShells();
   const selectDetail = useSelectWorkspaceDetail();
   if (!environment) return null;
   const openThread = (environmentId: EnvironmentId, threadId: ThreadId) => {
-    setOpen(false);
-    selectDetail({ name: "Thread", params: { environmentId, threadId } });
+    const thread = threads.find(
+      (entry) => entry.environmentId === environmentId && entry.id === threadId,
+    );
+    if (thread) props.onSelectThread(thread);
+    else selectDetail({ name: "Thread", params: { environmentId, threadId } });
   };
   return (
-    <>
-      <Button label="Project groups" tone="text" size="compact" onPress={() => setOpen(true)} />
-      <Modal
-        visible={open}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setOpen(false)}
-      >
-        <ThemedSafeAreaView className="flex-1 bg-screen" edges={["top", "bottom"]}>
-          <View className="flex-row items-center justify-between px-4 py-2">
-            <AppText className="text-xl font-t3-medium text-foreground">Project groups</AppText>
-            <Button label="Done" tone="text" onPress={() => setOpen(false)} />
-          </View>
-          <View className="px-4 pb-2">
+    <ProjectGroupsTree
+      key={environment.environmentId}
+      environmentId={environment.environmentId}
+      onOpenThread={openThread}
+      scrollProps={props.scrollProps}
+      selectedThreadKey={props.selectedThreadKey}
+      header={
+        <View className="flex-row flex-wrap items-center justify-between px-4 py-2">
+          {props.environments.length > 1 ? (
             <Menu
-              actions={environments.map((entry) => ({
+              actions={props.environments.map((entry) => ({
                 id: entry.environmentId,
                 title: entry.environmentLabel,
+                state: entry.environmentId === environment.environmentId ? "on" : "off",
               }))}
               onPressAction={({ nativeEvent }) => {
-                const entry = environments.find((item) => item.environmentId === nativeEvent.event);
+                const entry = props.environments.find(
+                  (item) => item.environmentId === nativeEvent.event,
+                );
                 if (entry) setSelected(entry.environmentId);
               }}
             >
@@ -78,23 +93,33 @@ export function ProjectGroupsButton() {
                 onPress={() => {}}
               />
             </Menu>
-          </View>
-          {open ? (
-            <ProjectGroupsTree
-              key={environment.environmentId}
-              environmentId={environment.environmentId}
-              onOpenThread={openThread}
-            />
-          ) : null}
-        </ThemedSafeAreaView>
-      </Modal>
-    </>
+          ) : (
+            <AppText className="font-t3-medium text-foreground">
+              {environment.environmentLabel}
+            </AppText>
+          )}
+          <Button
+            label={
+              props.pendingCount > 0
+                ? `Recent chats (${props.pendingCount} pending)`
+                : "Recent chats"
+            }
+            tone="text"
+            size="compact"
+            onPress={props.onShowRecent}
+          />
+        </View>
+      }
+    />
   );
 }
 
 function ProjectGroupsTree(props: {
   environmentId: EnvironmentId;
   onOpenThread: (environmentId: EnvironmentId, threadId: ThreadId) => void;
+  header: ReactNode;
+  selectedThreadKey: string | null;
+  scrollProps?: NavigationScrollProps | undefined;
 }) {
   const controller = useProjectGroups(props.environmentId);
   const projects = useProjects();
@@ -306,7 +331,13 @@ function ProjectGroupsTree(props: {
           accessibilityState={
             item.kind === "group" || item.kind === "project"
               ? { expanded: item.expanded }
-              : { disabled: item.kind === "pending" && (!controller.canCoordinate || pending) }
+              : {
+                  disabled: item.kind === "pending" && (!controller.canCoordinate || pending),
+                  selected:
+                    item.kind === "thread" &&
+                    scopedThreadKey(props.environmentId, item.thread.id) ===
+                      props.selectedThreadKey,
+                }
           }
           disabled={item.kind === "pending" && (!controller.canCoordinate || pending)}
           onPress={onPress}
@@ -336,39 +367,50 @@ function ProjectGroupsTree(props: {
     );
   };
   return (
-    <View className="flex-1">
-      <View className="px-4 pb-2">
-        <Button
-          label="New group"
-          size="compact"
-          tone="text"
-          disabled={disabled}
-          onPress={() => nameGroup(null)}
-        />
-      </View>
-      {controller.error ? (
-        <View className="px-4 py-2">
-          <AppText className="text-danger-foreground">{controller.error}</AppText>
-          <Button label="Retry" tone="text" onPress={controller.refresh} />
-        </View>
-      ) : null}
-      {snapshot && !writable ? (
-        <AppText className="px-4 py-2 text-foreground-muted">
-          Groups are read-only while disconnected or without editing permission.
+    <FlatList
+      {...props.scrollProps}
+      renderScrollComponent={props.scrollProps?.renderScrollComponent ?? NativeScrollView}
+      style={{ flex: 1 }}
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustsScrollIndicatorInsets
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      ListHeaderComponent={
+        <>
+          {props.header}
+          <View className="px-4 pb-2">
+            <Button
+              label="New group"
+              size="compact"
+              tone="text"
+              disabled={disabled}
+              onPress={() => nameGroup(null)}
+            />
+          </View>
+          {controller.error ? (
+            <View className="px-4 py-2">
+              <AppText className="text-danger-foreground">{controller.error}</AppText>
+              <Button label="Retry" tone="text" onPress={controller.refresh} />
+            </View>
+          ) : null}
+          {snapshot && !writable ? (
+            <AppText className="px-4 py-2 text-foreground-muted">
+              Groups are read-only while disconnected or without editing permission.
+            </AppText>
+          ) : null}
+        </>
+      }
+      data={rows}
+      keyExtractor={(item) => item.key}
+      renderItem={renderRow}
+      ListEmptyComponent={
+        <AppText className="px-4 py-4 text-foreground-muted">
+          {snapshot
+            ? "Create a group, then use a project's menu to move it into the group."
+            : "Loading groups…"}
         </AppText>
-      ) : null}
-      <FlatList
-        data={rows}
-        keyExtractor={(item) => item.key}
-        renderItem={renderRow}
-        ListEmptyComponent={
-          <AppText className="px-4 py-4 text-foreground-muted">
-            {snapshot
-              ? "Create a group, then use a project's menu to move it into the group."
-              : "Loading groups…"}
-          </AppText>
-        }
-      />
-    </View>
+      }
+    />
   );
 }

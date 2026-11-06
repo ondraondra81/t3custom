@@ -1,4 +1,8 @@
-import { ProjectGroupsButton } from "../../t3custom/ProjectGroupsButton";
+import {
+  ProjectGroupsNavigation,
+  useProjectGroupEnvironments,
+} from "../../t3custom/ProjectGroupsNavigation";
+import { Button } from "../../components/ui/Button";
 import { useActiveNewTask } from "../../state/active-new-task";
 import { ThreadUndoNotice } from "../home/ThreadUndoNotice";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
@@ -155,6 +159,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   );
   const { options, setSelectedEnvironmentId, setSelectedProjectKey } =
     useHomeListOptions(availableEnvironmentIds);
+  const groupEnvironments = useProjectGroupEnvironments(options.selectedEnvironmentId);
+  const [showRecent, setShowRecent] = useState(false);
   const searchEnvironmentIds =
     options.selectedEnvironmentId === null
       ? workspaceEnvironments
@@ -575,6 +581,50 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     </Text>
   );
 
+  const projectsButton =
+    groupEnvironments.length > 0 && !props.searchQuery.trim() ? (
+      <Button
+        label="Projects"
+        tone="text"
+        size="compact"
+        onPress={() => {
+          setSelectedProjectKey(null);
+          setShowRecent(false);
+        }}
+      />
+    ) : null;
+
+  if (
+    groupEnvironments.length > 0 &&
+    !showRecent &&
+    !props.searchQuery.trim() &&
+    selectedProjectKey === null
+  ) {
+    return (
+      <>
+        {Platform.OS === "ios" ? header : null}
+        <View className="flex-1 bg-drawer">
+          <ProjectGroupsNavigation
+            environments={groupEnvironments}
+            onShowRecent={() => setShowRecent(true)}
+            onSelectThread={props.onSelectThread}
+            pendingCount={pendingTasks.length}
+            selectedThreadKey={props.selectedThreadKey}
+            scrollProps={{
+              contentContainerStyle: {
+                paddingTop: 6,
+                paddingBottom:
+                  Math.max(insets.bottom, 16) + 16 + (Platform.OS === "android" ? fabClearance : 0),
+              },
+            }}
+          />
+          <ThreadUndoNotice visible={props.visible} />
+        </View>
+        {Platform.OS !== "ios" ? header : null}
+      </>
+    );
+  }
+
   if (Platform.OS === "ios") {
     return (
       <>
@@ -608,7 +658,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<ProjectGroupsButton />}
+                ListHeaderComponent={projectsButton}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>
@@ -662,7 +712,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                 scrollEventThrottle={16}
                 showsVerticalScrollIndicator={false}
                 style={styles.threadList}
-                ListHeaderComponent={<ProjectGroupsButton />}
+                ListHeaderComponent={projectsButton}
                 ListEmptyComponent={listEmpty}
               />
             </GestureDetector>

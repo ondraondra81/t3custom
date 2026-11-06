@@ -1,4 +1,8 @@
-import { ProjectGroupsButton } from "../../t3custom/ProjectGroupsButton";
+import {
+  ProjectGroupsNavigation,
+  useProjectGroupEnvironments,
+} from "../../t3custom/ProjectGroupsNavigation";
+import { Button } from "../../components/ui/Button";
 import { usePaneRole } from "../../components/ui/Pane";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { useActiveNewTask } from "../../state/active-new-task";
@@ -16,7 +20,15 @@ import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-gro
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { type EnvironmentId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { use, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import {
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import {
   Platform,
   ScrollView,
@@ -245,6 +257,59 @@ function renderHomeScrollView(props: ScrollViewProps) {
 }
 
 export function HomeScreen(props: HomeScreenProps) {
+  const environments = useProjectGroupEnvironments(props.selectedEnvironmentId);
+  const [showRecent, setShowRecent] = useState(false);
+  const insets = useSafeAreaInsets();
+  const workspace = useWorkspaceTabs();
+  const sidebarSurface = usePaneRole() === "sidebar";
+  const primaryColumn = use(NativePrimaryColumnContext);
+  const showProjects =
+    environments.length > 0 &&
+    !showRecent &&
+    !props.searchQuery.trim() &&
+    props.selectedProjectKey === null;
+  if (showProjects) {
+    return (
+      <View className={cn("flex-1", sidebarSurface ? "bg-drawer" : "bg-screen")}>
+        <ScreenContent surface={sidebarSurface ? "drawer" : "screen"}>
+          <ProjectGroupsNavigation
+            environments={environments}
+            onShowRecent={() => setShowRecent(true)}
+            onSelectThread={props.onSelectThread}
+            pendingCount={props.pendingTasks.length}
+            selectedThreadKey={primaryColumn?.selectedThreadKey ?? null}
+            scrollProps={{
+              renderScrollComponent: renderHomeScrollView,
+              contentContainerStyle: {
+                paddingBottom: Math.max(workspace?.bottomClearance ?? 0, insets.bottom) + 16,
+              },
+            }}
+          />
+        </ScreenContent>
+      </View>
+    );
+  }
+  return (
+    <HomeThreadList
+      {...props}
+      navigationHeader={
+        environments.length > 0 && !props.searchQuery.trim() ? (
+          <Button
+            label="Projects"
+            tone="text"
+            size="compact"
+            onPress={() => {
+              props.onProjectChange(null);
+              setShowRecent(false);
+            }}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+function HomeThreadList(props: HomeScreenProps & { navigationHeader: ReactNode }) {
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
   const workspace = useWorkspaceTabs();
   const [initialScrollOffset] = useState(() => workspace?.getScrollOffset("threads") ?? 0);
@@ -712,7 +777,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 }
                 variant="plain"
               />
-              <ProjectGroupsButton />
+              {props.navigationHeader}
               {emptyState.loading ? (
                 <View className="mt-4 items-center">
                   <AppActivityIndicator colorClassName="accent-icon-muted" />
@@ -730,7 +795,7 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListHeader = (
     <>
       {listHeader}
-      <ProjectGroupsButton />
+      {props.navigationHeader}
       {Platform.OS === "ios" && workspace ? (
         <ThreadListFilters
           gutter={sidebarSurface ? 8 : 0}

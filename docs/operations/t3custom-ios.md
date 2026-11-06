@@ -12,9 +12,11 @@ Use TestFlight for updates. No official-server deployment is part of building th
 
 ## Project groups
 
-Pair a T3 Custom server, then open **Project groups** from the thread list on
-phone or the sidebar on tablet. Select an environment, create groups and subgroups,
-and use a project's menu to move it into a group. The group menu can rename, move,
+Pair a T3 Custom server. Groups, projects and threads appear directly on the home
+screen on phone and in the sidebar on tablet. Select an environment, create groups
+and subgroups, and use a project's menu to move it into a group. **Recent chats**
+opens the chronological thread list; **Projects** returns to the tree. Search and
+project filters retain the existing thread results. The group menu can rename, move,
 remove or start a coordination thread. Removing a group preserves its projects and
 threads. The same server owns the same tree on desktop and mobile; different servers
 have separate trees. Official servers without the capability retain normal navigation.
