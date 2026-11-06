@@ -79,6 +79,13 @@ const RELEASE_ASSETS = {
   androidNotificationColor: "#FFFFFF",
 } as const;
 
+const CUSTOM_ASSETS = {
+  ...RELEASE_ASSETS,
+  appIcon: fromRepoRoot(BRAND_ASSET_PATHS.customIosIconPng),
+  iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.customIconComposerProject),
+  splashIcon: fromRepoRoot(BRAND_ASSET_PATHS.customIosIconPng),
+} as const;
+
 const VARIANT_CONFIG = {
   development: {
     appName: "T3 Code Dev",
@@ -124,7 +131,7 @@ const customSuffix = APP_VARIANT === "development" ? ".dev" : "";
 const variant = isCustomBuild
   ? {
       ...upstreamVariant,
-      assets: APP_VARIANT === "development" ? DEVELOPMENT_ASSETS : PREVIEW_ASSETS,
+      assets: CUSTOM_ASSETS,
       appName: APP_VARIANT === "development" ? "T3 Custom Dev" : "T3 Custom",
       scheme: APP_VARIANT === "development" ? "t3custom-dev" : "t3custom",
       iosBundleIdentifier: `dev.ondravotava.t3custom${customSuffix}`,

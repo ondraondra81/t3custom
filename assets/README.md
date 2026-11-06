@@ -55,10 +55,12 @@ Do not edit the generated PNG or ICO files directly.
 `custom/app-icon.icon` preserves the production black background and glass treatment with a
 vector T3C mark. `custom/logo.svg` is the flat version. No font installation is needed.
 
-The Custom project is not part of `icons:export` yet. Export it directly in Icon Composer:
-use iOS, Default, 1024pt, 1× for `custom/t3c-ios-1024.png`, and the macOS settings above for
-`custom/t3c-macos-1024.png`. Only these native exports should be wired into the Custom app
-builds; a design preview is not a replacement for the platform exports.
+The Custom project is not part of `icons:export` yet. Regenerate its iOS PNG directly in
+Icon Composer with iOS, Default, 1024pt, 1× and save it to `custom/t3c-ios-1024.png`.
+Custom mobile builds use this PNG and the Icon Composer source.
+
+The desktop integration still needs a native export to `custom/t3c-macos-1024.png` using
+the macOS settings above. A design preview is not a replacement for this platform export.
 
 ## Android launcher and splash artwork
 

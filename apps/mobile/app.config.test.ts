@@ -56,6 +56,8 @@ it("isolates Custom identity, signing, extensions and updates from upstream", as
   });
   const id = "dev.ondravotava.t3custom";
   expect(config.name).toBe("T3 Custom");
+  expect(config.icon).toBe("../../assets/custom/t3c-ios-1024.png");
+  expect(config.ios?.icon).toBe("../../assets/custom/app-icon.icon");
   expect(config.scheme).toBe("t3custom");
   expect(config.ios?.bundleIdentifier).toBe(id);
   expect(config.ios?.appleTeamId).toBe("RNT8PBS36F");
