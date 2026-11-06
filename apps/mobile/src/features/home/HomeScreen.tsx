@@ -712,6 +712,7 @@ export function HomeScreen(props: HomeScreenProps) {
                 }
                 variant="plain"
               />
+              <ProjectGroupsButton />
               {emptyState.loading ? (
                 <View className="mt-4 items-center">
                   <AppActivityIndicator colorClassName="accent-icon-muted" />

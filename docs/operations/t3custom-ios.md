@@ -19,6 +19,9 @@ remove or start a coordination thread. Removing a group preserves its projects a
 threads. The same server owns the same tree on desktop and mobile; different servers
 have separate trees. Official servers without the capability retain normal navigation.
 
+A group menu can reorder siblings. Coordination thread menus can move a thread between
+groups or back to Scratch; pending setup has a Cancel setup action.
+
 Coordination creates a Scratch thread and prepares an unsent prompt with the group's
 projects and paths. Review and send it to start the agent. Interrupted setup offers
 Retry. Offline and read-only connections cannot change groups. Concurrent edits use
@@ -41,7 +44,28 @@ TestFlight profile uses store distribution and remote build numbers. Set the Cus
 flag even for `eas project:info` and `eas submit`, so initial config resolution selects
 the fork before loading a build profile's environment.
 
-For non-interactive signing, use an App Store Connect **team** API key with the Admin
+Before generating provisioning profiles, configure the shared App Group once in
+<https://developer.apple.com/account/resources/identifiers/list>:
+
+1. Register App IDs for `dev.ondravotava.t3custom`,
+   `dev.ondravotava.t3custom.widgets` and `dev.ondravotava.t3custom.sharing` if EAS
+   has not already registered them. Enable App Groups for all three.
+2. Register the App Group `group.dev.ondravotava.t3custom`.
+3. Edit each App ID's App Groups capability, select that group, and save.
+4. Only then generate or regenerate all three App Store provisioning profiles.
+   Confirm the profiles contain `com.apple.security.application-groups` with that
+   identifier before relying on an archive/signing result.
+
+EAS CLI 27.5.0 skips App Group identifier creation and assignment when authenticated
+only with an App Store Connect API key. Enabling the capability alone is insufficient.
+An alternative is to run `T3CUSTOM_MOBILE=1 npx eas-cli@27.5.0 credentials:configure-build
+--platform ios --profile custom-testflight` interactively on the operator's machine
+with an Apple ID login (without the API-key environment variables); EAS can then sync
+App Group identifiers using that authenticated session. Never paste the Apple password
+or two-factor codes into chat. Initial credential setup is interactive even when an
+API key is available; non-interactive builds require the credentials to exist first.
+
+After that one-time setup, for non-interactive signing use an App Store Connect **team** API key with the Admin
 role and a private `.p8` file outside the checkout. EAS CLI reads:
 
 - `EXPO_ASC_API_KEY_PATH`: absolute path to the private key.

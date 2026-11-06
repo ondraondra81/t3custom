@@ -3,7 +3,11 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroups";
 import { expect, it } from "vite-plus/test";
 import { makeThreadShellFixture } from "../test-fixtures";
-import { coordinationPrompt, groupDescendants, mobileGroupRows } from "./projectGroupsTree";
+import { mobileGroupRows } from "./projectGroupsTree";
+import {
+  coordinationPrompt,
+  groupDescendants,
+} from "@t3tools/client-runtime/t3custom/projectGroups";
 
 const environmentId = EnvironmentId.make("local");
 const remoteId = EnvironmentId.make("remote");

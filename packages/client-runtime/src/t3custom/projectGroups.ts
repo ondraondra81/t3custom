@@ -1,4 +1,5 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import type { EnvironmentProject } from "../state/models.ts";
+import { type EnvironmentId, WS_METHODS } from "@t3tools/contracts";
 import { type ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroups";
 import type { Atom } from "effect/reactivity";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
@@ -43,4 +44,40 @@ export function projectGroupPaths(snapshot: ProjectGroupsSnapshot): ReadonlyMap<
     names.set(group.id, parts.join(" / "));
   }
   return names;
+}
+
+export function groupDescendants(snapshot: ProjectGroupsSnapshot, groupId: string) {
+  const ids = new Set([groupId]);
+  const pending = [groupId];
+  while (pending.length > 0) {
+    const parentId = pending.pop();
+    for (const group of snapshot.groups) {
+      if (group.parentId === parentId && !ids.has(group.id)) {
+        ids.add(group.id);
+        pending.push(group.id);
+      }
+    }
+  }
+  return ids;
+}
+
+export function coordinationPrompt(
+  environmentId: EnvironmentId,
+  group: ProjectGroupsSnapshot["groups"][number],
+  snapshot: ProjectGroupsSnapshot,
+  projects: readonly EnvironmentProject[],
+) {
+  const ids = groupDescendants(snapshot, group.id);
+  const byId = new Map(
+    projects.filter((p) => p.environmentId === environmentId).map((p) => [p.id, p]),
+  );
+  const members = snapshot.projects
+    .filter((p) => ids.has(p.groupId))
+    .map((entry) => {
+      const project = byId.get(entry.projectId);
+      return project
+        ? `- ${project.title}: ${project.workspaceRoot} (project ${entry.projectId})`
+        : `- Unavailable project ${entry.projectId}`;
+    });
+  return `Coordinate development across the ${group.name} group.\nEnvironment: ${environmentId}; group membership revision: ${snapshot.revision}.\nProjects:\n${members.join("\n")}\n\nStart with a plan and identify dependencies between repositories. This conversation has its own workspace; group membership does not change its working directory.`;
 }

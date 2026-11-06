@@ -67,3 +67,25 @@ apps/mobile/.kotlin/
 apps/mobile/.metro-health-check*
 # Read-only upstream references are not build inputs.
 .repos/
+
+# Nested development output and local transcripts never belong in a mobile build.
+evals/runs/
+apps/server/tmp/
+packaging/aur/src/
+packaging/aur/pkg/
+packaging/aur/*.AppImage
+packaging/aur/*.pkg.tar.*
+packaging/aur/*.tar.gz
+packaging/aur/*.deb
+packaging/aur/*.rpm
+**/.cxx/
+.gradle/
+.cursor/plans/
+.vite-hooks/_/
+packaging/aur/.SRCINFO
+packaging/aur/t3code-bin-*.png
+packaging/aur/t3code-bin-*-LICENSE
+packaging/aur/t3code-nightly-bin-*.png
+packaging/aur/t3code-nightly-bin-*-LICENSE
+apps/marketing/public/install.sh
+apps/marketing/public/install.ps1

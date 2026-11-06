@@ -1,5 +1,9 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { projectGroupPaths } from "@t3tools/client-runtime/t3custom/projectGroups";
+import {
+  projectGroupPaths,
+  coordinationPrompt,
+  groupDescendants,
+} from "@t3tools/client-runtime/t3custom/projectGroups";
 import type { ProjectGroup } from "@t3tools/contracts/t3custom/projectGroups";
 import { randomUUID } from "expo-crypto";
 import { useState } from "react";
@@ -19,12 +23,7 @@ import {
 } from "../state/use-composer-drafts";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useSelectWorkspaceDetail } from "../features/layout/workspace/useSelectWorkspaceDetail";
-import {
-  coordinationPrompt,
-  groupDescendants,
-  mobileGroupRows,
-  type GroupTreeRow,
-} from "./projectGroupsTree";
+import { mobileGroupRows, type GroupTreeRow } from "./projectGroupsTree";
 import { useProjectGroups } from "./useProjectGroups";
 
 export function ProjectGroupsButton() {
@@ -179,6 +178,20 @@ function ProjectGroupsTree(props: {
         }
       }
     };
+    const siblings =
+      item.kind === "group"
+        ? (snapshot?.groups.filter((group) => group.parentId === item.group.parentId) ?? [])
+        : [];
+    const siblingIndex =
+      item.kind === "group" ? siblings.findIndex((group) => group.id === item.group.id) : -1;
+    const canAssignThread =
+      item.kind === "thread" &&
+      projects.some(
+        (project) =>
+          project.environmentId === props.environmentId &&
+          project.id === item.thread.projectId &&
+          project.isScratch,
+      );
     const actions =
       item.kind === "group"
         ? [
@@ -189,6 +202,12 @@ function ProjectGroupsTree(props: {
             },
             { id: "create", title: "New subgroup", attributes: { disabled } },
             { id: "rename", title: "Rename", attributes: { disabled } },
+            { id: "up", title: "Move up", attributes: { disabled: disabled || siblingIndex <= 0 } },
+            {
+              id: "down",
+              title: "Move down",
+              attributes: { disabled: disabled || siblingIndex >= siblings.length - 1 },
+            },
             {
               id: "move",
               title: "Move to",
@@ -198,11 +217,43 @@ function ProjectGroupsTree(props: {
             },
             { id: "remove", title: "Remove group", attributes: { disabled, destructive: true } },
           ]
-        : item.kind === "project" && !item.project.isScratch
+        : (item.kind === "project" && !item.project.isScratch) || canAssignThread
           ? [{ id: "move", title: "Move to", subactions: destinationActions(new Set()) }]
-          : [];
+          : item.kind === "pending"
+            ? [{ id: "cancel", title: "Cancel setup", attributes: { disabled, destructive: true } }]
+            : [];
     const onAction = (id: string) => {
+      if (item.kind === "pending" && id === "cancel") {
+        Dialog.confirm({
+          title: "Cancel coordination setup?",
+          message:
+            "Removes the pending setup from this group. Any created thread stays in Scratch.",
+          confirmText: "Cancel setup",
+          destructive: true,
+          onConfirm: () => {
+            void controller.mutate({
+              type: "assignThread",
+              threadId: item.entry.threadId,
+              groupId: null,
+            });
+          },
+        });
+      }
       if (item.kind === "group") {
+        if (
+          (id === "up" && siblingIndex > 0) ||
+          (id === "down" && siblingIndex < siblings.length - 1)
+        ) {
+          void controller.mutate({
+            type: "move",
+            groupId: item.group.id,
+            parentId: item.group.parentId,
+            beforeId:
+              id === "up"
+                ? siblings[siblingIndex - 1]!.id
+                : (siblings[siblingIndex + 2]?.id ?? null),
+          });
+        }
         if (id === "create") nameGroup(item.group.id);
         if (id === "rename") nameGroup(item.group.parentId, item.group);
         if (id === "coordinate") void coordinate(item.group);
@@ -226,6 +277,12 @@ function ProjectGroupsTree(props: {
             groupId: item.group.id,
             parentId,
             beforeId: null,
+          });
+        if (item.kind === "thread" && canAssignThread)
+          void controller.mutate({
+            type: "assignThread",
+            threadId: item.thread.id,
+            groupId: parentId,
           });
         if (item.kind === "project")
           void controller.mutate({

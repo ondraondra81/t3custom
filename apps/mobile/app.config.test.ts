@@ -4,18 +4,20 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
 import assetLinks from "../web/public/.well-known/assetlinks.json";
 
+const configEnv = vi.hoisted(() => ({ read: vi.fn<() => Record<string, string | undefined>>() }));
+
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ ...process.env }),
+  loadRepoEnv: configEnv.read,
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function loadConfig(variant: string | undefined) {
+async function loadConfig(variant: string | undefined, overrides: Record<string, string> = {}) {
   vi.resetModules();
-  vi.stubEnv("APP_VARIANT", variant);
+  configEnv.read.mockReturnValue({ APP_VARIANT: variant, ...overrides });
   return (await import("./app.config.ts")).default;
 }
 
@@ -47,10 +49,11 @@ it.each([
 });
 
 it("isolates Custom identity, signing, extensions and updates from upstream", async () => {
-  vi.stubEnv("T3CUSTOM_MOBILE", "1");
-  vi.stubEnv("T3CODE_RELAY_URL", "https://example.com");
-  vi.stubEnv("EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", "upstream-key");
-  const config = await loadConfig("production");
+  const config = await loadConfig("production", {
+    T3CUSTOM_MOBILE: "1",
+    T3CODE_RELAY_URL: "https://example.com",
+    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: "upstream-key",
+  });
   const id = "dev.ondravotava.t3custom";
   expect(config.name).toBe("T3 Custom");
   expect(config.scheme).toBe("t3custom");

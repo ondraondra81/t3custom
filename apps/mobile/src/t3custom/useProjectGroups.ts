@@ -2,7 +2,10 @@ import { useAtomValue } from "@effect/atom-react";
 import { createProjectGroupsAtoms } from "@t3tools/client-runtime/t3custom/projectGroups";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { CommandId, ThreadId, type EnvironmentId } from "@t3tools/contracts";
-import type { ProjectGroupsCommand } from "@t3tools/contracts/t3custom/projectGroups";
+import type {
+  ProjectGroupsCommand,
+  ProjectGroupsCoordinateInput,
+} from "@t3tools/contracts/t3custom/projectGroups";
 import * as Cause from "effect/Cause";
 import { randomUUID } from "expo-crypto";
 import { useRef, useState } from "react";
@@ -32,7 +35,7 @@ export function useProjectGroups(environmentId: EnvironmentId) {
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const writable = connected && query.isSuccess && !query.isPending && canMutate;
+  const writable = connected && query.isSuccess && canMutate;
   const execute = async <T>(operation: () => Promise<T>): Promise<T | null> => {
     if (busy.current) return null;
     busy.current = true;
@@ -92,22 +95,24 @@ export function useProjectGroups(environmentId: EnvironmentId) {
           ),
           modelOptions: buildModelOptions(config, null, undefined, null),
         });
-        if (!config || (!resumeThreadId && !modelSelection)) {
-          setError("Configure a provider and model on this environment first.");
-          return null;
+        let input: ProjectGroupsCoordinateInput;
+        if (resumeThreadId) {
+          input = { type: "resume", threadId: resumeThreadId };
+        } else {
+          if (!config || !modelSelection) {
+            setError("Configure a provider and model on this environment first.");
+            return null;
+          }
+          input = {
+            type: "start",
+            groupId,
+            expectedRevision: snapshot.revision,
+            threadId: ThreadId.make(randomUUID()),
+            commandId: CommandId.make(randomUUID()),
+            modelSelection,
+            runtimeMode: config.settings.defaultRuntimeMode,
+          };
         }
-        if (!resumeThreadId && !modelSelection) return null;
-        const input = resumeThreadId
-          ? { type: "resume" as const, threadId: resumeThreadId }
-          : {
-              type: "start" as const,
-              groupId,
-              expectedRevision: snapshot.revision,
-              threadId: ThreadId.make(randomUUID()),
-              commandId: CommandId.make(randomUUID()),
-              modelSelection: modelSelection!,
-              runtimeMode: config.settings.defaultRuntimeMode,
-            };
         const result = await runAtomCommand(
           appAtomRegistry,
           groups.coordinate,
