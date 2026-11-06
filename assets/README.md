@@ -1,10 +1,11 @@
 # Brand icons
 
-The three Icon Composer projects are the source of truth for full application icons:
+The Icon Composer projects are the source of truth for full application icons:
 
 - `dev/app-icon.icon`
 - `nightly/app-icon.icon`
 - `prod/app-icon.icon`
+- `custom/app-icon.icon` (T3C, shared source for Custom iOS and macOS)
 
 Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
 
@@ -48,6 +49,16 @@ Verify every result is 1024×1024 and has the classic macOS safe area: an 824×8
 ```
 
 Do not edit the generated PNG or ICO files directly.
+
+## T3 Custom
+
+`custom/app-icon.icon` preserves the production black background and glass treatment with a
+vector T3C mark. `custom/logo.svg` is the flat version. No font installation is needed.
+
+The Custom project is not part of `icons:export` yet. Export it directly in Icon Composer:
+use iOS, Default, 1024pt, 1× for `custom/t3c-ios-1024.png`, and the macOS settings above for
+`custom/t3c-macos-1024.png`. Only these native exports should be wired into the Custom app
+builds; a design preview is not a replacement for the platform exports.
 
 ## Android launcher and splash artwork
 
