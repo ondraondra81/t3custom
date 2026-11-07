@@ -41,6 +41,15 @@ const external = Layer.mergeAll(
     Effect.sync(() => {
       const projects = new Map<string, Project>();
       return Layer.mock(ProjectService.ProjectService)({
+        update: (input) =>
+          Effect.sync(() => {
+            const current = [...projects.values()].find(
+              (project) => project.id === input.projectId,
+            )!;
+            const project = { ...current, title: input.title ?? current.title };
+            projects.set(project.workspaceRoot, project);
+            return project;
+          }),
         bootstrap: (input) =>
           Effect.sync(() => {
             const existing = projects.get(input.workspaceRoot);
@@ -249,9 +258,9 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layer))("global project grou
           yield* fs.readFileString(path.join(first.workspaceRoot, "AGENTS.md")),
           "User instructions\n",
         );
-        assert.equal(
-          (yield* service.coordinate({ type: "resume", threadId }).pipe(Effect.flip)).reason,
-          "missing-reference",
+        const removed = yield* service.coordinate({ type: "resume", threadId }).pipe(Effect.flip);
+        assert.isTrue(
+          removed._tag === "ProjectGroupsError" && removed.reason === "missing-reference",
         );
       }).pipe(Effect.provide(services.pipe(Layer.provideMerge(setup())))),
   );

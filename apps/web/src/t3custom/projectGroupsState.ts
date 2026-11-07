@@ -22,6 +22,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { formatEnvironmentQueryError } from "../state/query";
 import { useLocalStorage } from "../hooks/useLocalStorage";
+import { useEnvironmentIdentities } from "../state/environments";
 
 const collapsedGroupsSchema = Schema.Array(Schema.String);
 const emptyCollapsedGroups: string[] = [];
@@ -53,15 +54,21 @@ const statesAtom = Atom.family((key: string) =>
       : key.split("\n").map((id) => {
           const environmentId = EnvironmentId.make(id);
           const result = get(projectGroupsEnvironment.state({ environmentId, input: {} }));
+          const connected =
+            AsyncResult.getOrElse(get(environmentCatalog.stateAtom(environmentId)), () => null)
+              ?.phase === "connected";
           return {
             environmentId,
             snapshot: AsyncResult.getOrElse(result, () => null),
             writable:
               result._tag === "Success" &&
-              AsyncResult.getOrElse(get(environmentCatalog.stateAtom(environmentId)), () => null)
-                ?.phase === "connected" &&
+              connected &&
               get(projectGroupsEnvironment.mutate.permissionAtom(environmentId)),
-            error: result._tag === "Failure" ? formatEnvironmentQueryError(result.cause) : null,
+            error: !connected
+              ? "Organizer unavailable. Reconnect it to load or edit groups."
+              : result._tag === "Failure"
+                ? formatEnvironmentQueryError(result.cause)
+                : null,
           };
         }),
   ),
@@ -90,6 +97,7 @@ export function useProjectGroups(
   projects: ReadonlyMap<string, Project>,
 ) {
   const [enabled] = useProjectGroupsEnabled();
+  const environments = useEnvironmentIdentities();
   const presence = useAtomValue(presenceAtom([...configs.keys()].sort().join("\n")));
   const primaryId = useAtomValue(primaryEnvironmentIdAtom);
   const [configuredOwner] = useProjectGroupsOwner();
@@ -97,7 +105,20 @@ export function useProjectGroups(
   const ownerSupported =
     ownerId !== null &&
     configs.get(ownerId)?.environment.capabilities?.t3customProjectGroupsV2 === true;
-  const states = useAtomValue(statesAtom(enabled && ownerSupported ? ownerId : ""));
+  const connectedStates = useAtomValue(statesAtom(enabled && ownerSupported ? ownerId : ""));
+  const states =
+    enabled && ownerId !== null && !ownerSupported
+      ? [
+          {
+            environmentId: ownerId,
+            snapshot: null,
+            writable: false,
+            error: configs.has(ownerId)
+              ? "Update this organizer to a T3 Custom version that supports groups across environments."
+              : "Organizer unavailable. Reconnect it to load or edit groups.",
+          },
+        ]
+      : connectedStates;
   const legacyStates = useAtomValue(
     legacyStatesAtom(
       enabled
@@ -185,7 +206,10 @@ export function useProjectGroups(
     return result.value.threadId;
   };
   return {
-    environmentLabel: (id: EnvironmentId) => configs.get(id)?.environment.label ?? id,
+    environmentLabel: (id: EnvironmentId) =>
+      configs.get(id)?.environment.label ??
+      environments.find((environment) => environment.environmentId === id)?.label ??
+      id,
     memberLabel: (ref: ScopedProjectRef) =>
       projects.get(`${ref.environmentId}:${ref.projectId}`)?.title ?? ref.projectId,
     memberStatus: (ref: ScopedProjectRef) =>

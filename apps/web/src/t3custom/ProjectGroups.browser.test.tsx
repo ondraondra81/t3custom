@@ -1,4 +1,5 @@
 import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import {
   emptyProjectGroups,
   applyProjectGroupsCommand,
@@ -15,6 +16,8 @@ import { useProjects } from "../state/entities";
 import type { Project } from "../types";
 import { useProjectGroups, type ProjectGroupsController } from "./projectGroupsState";
 import { groupRowId } from "./projectGroupsTree";
+import { ProjectGroupHeader, ProjectGroupsSetting } from "./ProjectGroupsControls";
+import { useProjectGroupsDrag } from "./projectGroupsDrag";
 import "../index.css";
 
 vi.mock("../state/entities", { spy: true });
@@ -112,9 +115,6 @@ it("moves a remote project into the organizer without moving the same ID on anot
   const destination = screen.getByRole("button", { name: "Delivery", exact: true });
   await expect.element(remoteRow).toBeVisible();
   await expect.element(localRow).toBeVisible();
-  await page.screenshot({
-    path: "__screenshots__/groups-before-drag.png",
-  });
   const dataTransfer = new DataTransfer();
   await act(() => {
     remoteRow.element().dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer }));
@@ -133,11 +133,56 @@ it("moves a remote project into the organizer without moving the same ID on anot
     .element(remoteRow)
     .toHaveAttribute("data-sidebar-parent", groupRowId(owner, "delivery"));
   await expect.element(localRow).toHaveAttribute("data-sidebar-parent", groupRowId(owner, null));
-  await page.screenshot({
-    path: "__screenshots__/groups-after-drag.png",
-  });
   await userEvent.click(destination);
   await expect.element(remoteRow).not.toBeInTheDocument();
   await expect.element(localRow).toBeVisible();
 });
-import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
+
+it("keeps an unavailable organizer visible before its server config loads", async () => {
+  using stack = new DisposableStack();
+  for (const [key, value] of [
+    ["t3custom:project-groups:enabled", "true"],
+    ["t3custom:project-groups:owner", JSON.stringify("offline-host")],
+  ] as const) {
+    const previous = localStorage.getItem(key);
+    stack.defer(() =>
+      previous === null ? localStorage.removeItem(key) : localStorage.setItem(key, previous),
+    );
+    localStorage.setItem(key, value);
+  }
+  function Organizer() {
+    const controller = useProjectGroups(new Map(), new Map());
+    const drag = useProjectGroupsDrag(controller);
+    return (
+      <>
+        <ProjectGroupsSetting />
+        <ul>
+          {controller.states.map((state) => (
+            <ProjectGroupHeader
+              key={state.environmentId}
+              row={{
+                kind: "environment",
+                id: "organizer",
+                environmentId: state.environmentId,
+                depth: 0,
+              }}
+              controller={controller}
+              drag={drag}
+              onMenu={() => {}}
+            />
+          ))}
+        </ul>
+      </>
+    );
+  }
+  await using screen = await render(<Organizer />);
+  await expect
+    .element(screen.getByRole("button", { name: "Groups · offline-host", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("Organizer unavailable. Reconnect it to load or edit groups."))
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("combobox", { name: "Group organizer" }))
+    .toHaveTextContent("offline-host");
+});

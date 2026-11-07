@@ -61,6 +61,8 @@ export function applyProjectGroupsCommand(
     const ids = new Map(
       command.snapshot.groups.map((group, i) => [group.id, `${command.rootId}:${i}`]),
     );
+    const placedProjects = new Set(projects.map(projectRefKey));
+    const placedThreads = new Set(threads.map(threadRefKey));
     const next = {
       ...state,
       revision: state.revision + 1,
@@ -75,19 +77,31 @@ export function applyProjectGroupsCommand(
       ],
       projects: [
         ...projects,
-        ...command.snapshot.projects.map((entry) => ({
-          ...entry,
-          environmentId: command.environmentId,
-          groupId: ids.get(entry.groupId)!,
-        })),
+        ...command.snapshot.projects.flatMap((entry) =>
+          placedProjects.has(projectRefKey({ ...entry, environmentId: command.environmentId }))
+            ? []
+            : [
+                {
+                  ...entry,
+                  environmentId: command.environmentId,
+                  groupId: ids.get(entry.groupId)!,
+                },
+              ],
+        ),
       ],
       threads: [
         ...threads,
-        ...command.snapshot.threads.map((entry) => ({
-          ...entry,
-          environmentId: command.environmentId,
-          groupId: ids.get(entry.groupId)!,
-        })),
+        ...command.snapshot.threads.flatMap((entry) =>
+          placedThreads.has(threadRefKey({ ...entry, environmentId: command.environmentId }))
+            ? []
+            : [
+                {
+                  ...entry,
+                  environmentId: command.environmentId,
+                  groupId: ids.get(entry.groupId)!,
+                },
+              ],
+        ),
       ],
       imports: [...state.imports, { environmentId: command.environmentId, rootId: command.rootId }],
     };

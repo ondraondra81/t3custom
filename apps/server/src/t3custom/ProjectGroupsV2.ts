@@ -11,6 +11,7 @@ import {
   isGroupWorkspaceProject,
   ProjectGroupsSnapshot,
   ProjectGroupsMutation,
+  type ProjectGroupWorkspaceError,
 } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import {
   applyProjectGroupsCommand,
@@ -52,7 +53,7 @@ export class ProjectGroupsV2 extends Context.Service<
   {
     readonly coordinate: (
       input: ProjectGroupsCoordinateInput,
-    ) => Effect.Effect<{ threadId: ThreadId }, ProjectGroupsError>;
+    ) => Effect.Effect<{ threadId: ThreadId }, ProjectGroupsError | ProjectGroupWorkspaceError>;
     readonly snapshot: Effect.Effect<ProjectGroupsSnapshot, ProjectGroupsError>;
     readonly changes: Stream.Stream<ProjectGroupsSnapshot, ProjectGroupsError>;
     readonly mutate: (

@@ -37,10 +37,24 @@ const services = GroupWorkspaces.layer.pipe(
   ),
   Layer.provide(SqlitePersistence.layerMemory),
   Layer.provide(ServerSettings.layerTest()),
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3custom-workspaces-" })),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3custom-workspaces-" })),
 );
 
 it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layer))("group workspaces", (it) => {
+  it.effect("retains the operation and filesystem cause when preparing the folder fails", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.writeFileString(path.join(config.baseDir, "groups"), "not a directory");
+      const workspaces = yield* GroupWorkspaces.GroupWorkspaces;
+      const error = yield* workspaces
+        .ensure({ id: "failed", name: "Failed", parentId: null })
+        .pipe(Effect.flip);
+      assert.equal(error.operation, "create-directory");
+      assert.isDefined(error.cause);
+    }).pipe(Effect.provide(services)),
+  );
   it.effect("reattaches a preserved directory after its project record was deleted", () =>
     Effect.gen(function* () {
       const workspaces = yield* GroupWorkspaces.GroupWorkspaces;
@@ -52,6 +66,10 @@ it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layer))("group workspaces", 
       const instructions = path.join(first.workspaceRoot, "AGENTS.md");
       yield* fs.writeFileString(instructions, "User's persistent instructions\n");
       assert.deepEqual(yield* workspaces.ensure({ ...group, name: "Renamed" }), first);
+      assert.equal(
+        Option.getOrThrow(yield* projects.getById(first.projectId)).title,
+        "Renamed coordination",
+      );
       yield* projects.delete({
         commandId: CommandId.make("remove-project"),
         projectId: first.projectId,

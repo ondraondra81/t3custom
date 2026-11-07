@@ -10,6 +10,8 @@ import type { GroupEditorTarget } from "./ProjectGroupsControls";
 import type { ProjectGroupsController } from "./projectGroupsState";
 import type { ProjectGroupsRow } from "./projectGroupsTree";
 import { groupRowId } from "./projectGroupsTree";
+import { writeTextToClipboard } from "../hooks/useCopyToClipboard";
+import { toastManager } from "../components/ui/toast";
 
 export function projectDestinationMenu(
   controller: ProjectGroupsController,
@@ -153,9 +155,18 @@ export async function showProjectGroupMenu(input: {
         item(
           `Import existing groups from ${controller.environmentLabel(legacy.environmentId)}…`,
           async () => {
+            if (source.threads.some((thread) => thread.pending)) {
+              toastManager.add({
+                type: "error",
+                title: "Finish the earlier coordination setup first",
+                description:
+                  "Open this environment in the older T3 Custom client. In the affected group's Coordination threads menu, retry setup or cancel the pending setup, then import again here.",
+              });
+              return;
+            }
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
-                `Copy ${source.groups.length} groups into this organizer? Their names and member assignments are preserved. Use this organizer on your other devices too.`,
+                `Copy ${source.groups.length} groups into this organizer? Existing assignments in this organizer take precedence for projects and coordination threads. Use this organizer on your other devices too.`,
                 {},
               ),
             );
@@ -190,11 +201,18 @@ export async function showProjectGroupMenu(input: {
       });
     const workspace = snapshot.workspaces.find((entry) => entry.groupId === group.id);
     if (workspace)
-      items.push({
-        id: "workspace",
-        label: `Coordination folder: ${workspace.workspaceRoot}`,
-        disabled: true,
-      });
+      items.push(
+        item("Copy coordination folder path", async () => {
+          const result = await settlePromise(() =>
+            writeTextToClipboard(workspace.workspaceRoot, "coordination folder path"),
+          );
+          toastManager.add(
+            result._tag === "Success"
+              ? { type: "success", title: "Coordination folder path copied" }
+              : { type: "error", title: "Could not copy the coordination folder path" },
+          );
+        }),
+      );
     const siblings = snapshot.groups.filter((entry) => entry.parentId === group.parentId);
     const index = siblings.findIndex((entry) => entry.id === group.id);
     items.push(

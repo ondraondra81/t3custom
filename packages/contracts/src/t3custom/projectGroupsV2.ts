@@ -73,13 +73,35 @@ export const ProjectGroupsMutation = Schema.Struct({
 });
 export type ProjectGroupsMutation = typeof ProjectGroupsMutation.Type;
 
+export class ProjectGroupWorkspaceError extends Schema.TaggedError<ProjectGroupWorkspaceError>()(
+  "ProjectGroupWorkspaceError",
+  {
+    operation: Schema.Literals([
+      "resolve-directory",
+      "create-directory",
+      "write-instructions",
+      "create-project",
+      "rename-project",
+    ]),
+    cause: Schema.Defect(),
+  },
+) {
+  override get message() {
+    return "Could not prepare the group's coordination folder. Check the server log, then create the coordination thread again.";
+  }
+}
+
 export const PROJECT_GROUPS_V2_METHODS = {
   t3customProjectGroupsV2Coordinate: "t3custom.groups.v2.coordinate",
   t3customProjectGroupsV2Snapshot: "t3custom.groups.v2.snapshot",
   t3customProjectGroupsV2Subscribe: "t3custom.groups.v2.subscribe",
   t3customProjectGroupsV2Mutate: "t3custom.groups.v2.mutate",
 } as const;
-const error = Schema.Union([ProjectGroupsError, EnvironmentAuthorizationError]);
+const error = Schema.Union([
+  ProjectGroupsError,
+  ProjectGroupWorkspaceError,
+  EnvironmentAuthorizationError,
+]);
 export const PROJECT_GROUPS_V2_RPCS = [
   Rpc.make(PROJECT_GROUPS_V2_METHODS.t3customProjectGroupsV2Coordinate, {
     payload: ProjectGroupsCoordinateInput,

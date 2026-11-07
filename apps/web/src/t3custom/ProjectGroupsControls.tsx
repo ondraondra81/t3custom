@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts";
 import { environmentServerConfigsAtom } from "../state/server";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
+import { useEnvironmentIdentities } from "../state/environments";
 import {
   Select,
   SelectItem,
@@ -40,6 +41,7 @@ export function ProjectGroupsSetting() {
   const [owner, setOwner] = useProjectGroupsOwner();
   const primaryId = useAtomValue(primaryEnvironmentIdAtom);
   const configs = useAtomValue(environmentServerConfigsAtom);
+  const environments = useEnvironmentIdentities();
   const ownerId = owner ?? primaryId;
   const hosts = [...configs].filter(
     ([, config]) => config.environment.capabilities?.t3customProjectGroupsV2,
@@ -64,7 +66,11 @@ export function ProjectGroupsSetting() {
             >
               <SelectTrigger aria-label="Group organizer" className="w-48">
                 <SelectValue>
-                  {configs.get(ownerId!)?.environment.label ?? "Choose environment"}
+                  {configs.get(ownerId!)?.environment.label ??
+                    environments.find((environment) => environment.environmentId === ownerId)
+                      ?.label ??
+                    ownerId ??
+                    "Choose environment"}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -112,7 +118,9 @@ export function ProjectGroupHeader({
   const state = controller.states.find((entry) => entry.environmentId === row.environmentId);
   const canEdit = state?.writable && !controller.pending;
   const isGroup = row.kind === "group";
-  const name = isGroup ? (row.group?.name ?? "Unassigned") : `Groups · ${label ?? "Organizer"}`;
+  const name = isGroup
+    ? (row.group?.name ?? "Unassigned")
+    : `Groups · ${label ?? controller.environmentLabel(row.environmentId)}`;
   const localVisits = useUiStateStore((state) => state.threadLastVisitedAtById);
   const dot = isGroup
     ? resolveSidebarFolderDot(

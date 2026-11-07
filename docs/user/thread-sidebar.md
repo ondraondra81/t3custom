@@ -344,10 +344,14 @@ into groups, or use a project's **Move to group** menu. The organizer must be on
 Changing it selects another tree; it does not move your groups.
 
 Use the organizer menu to import groups from earlier versions. Imports preserve each source as
-a separate root. Offline or missing members stay in their group; its **Members** menu lets you
+a separate root. Existing project and thread assignments in the organizer take precedence.
+If an old coordination setup is still pending, open the older client and retry or cancel it
+from that group's **Coordination threads** menu before importing.
+Offline or missing members stay in their group; its **Members** menu lets you
 remove them without deleting a project.
 
 **New coordination thread** uses the group's persistent folder and its own `AGENTS.md`. Find the
-folder path in the group menu and edit that file to set shared instructions. New coordination
+folder after creating its first coordination thread using **Copy coordination folder path**
+in the group menu, then edit that file to set shared instructions. New coordination
 threads reuse the folder; older Scratch threads retain their existing working directories.
 Member repositories keep their own instructions. Removing a group keeps its folder and threads.
