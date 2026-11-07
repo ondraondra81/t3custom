@@ -1,8 +1,7 @@
+import { groupCoordinationPrompt } from "@t3tools/shared/t3custom/groupCoordination";
+import type { ProjectGroup } from "@t3tools/contracts/t3custom/projectGroups";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import type {
-  ProjectGroup,
-  ProjectGroupsSnapshot,
-} from "@t3tools/contracts/t3custom/projectGroups";
+import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import type { Project } from "../types";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -37,15 +36,21 @@ export function seedCoordinationPrompt(
   const members = snapshot.projects
     .filter((entry) => descendants.has(entry.groupId))
     .map((entry) => {
-      const project = projects.get(`${environmentId}:${entry.projectId}`);
-      return project
-        ? `- ${project.title}: ${project.workspaceRoot} (project ${entry.projectId})`
-        : `- Unavailable project ${entry.projectId}`;
+      const project = projects.get(`${entry.environmentId}:${entry.projectId}`);
+      return {
+        environmentId: entry.environmentId,
+        projectId: entry.projectId,
+        title: project?.title ?? "Unavailable project",
+        workspaceRoot: project?.workspaceRoot ?? null,
+      };
     });
-  useComposerDraftStore
-    .getState()
-    .setPrompt(
-      scopeThreadRef(environmentId, threadId),
-      `Coordinate development across the ${group.name} group.\nEnvironment: ${environmentId}; group membership revision: ${snapshot.revision}.\nProjects:\n${members.join("\n")}\n\nStart with a plan and identify dependencies between repositories. This conversation has its own workspace; group membership does not change its working directory.`,
-    );
+  useComposerDraftStore.getState().setPrompt(
+    scopeThreadRef(environmentId, threadId),
+    groupCoordinationPrompt({
+      name: group.name,
+      environmentId,
+      revision: snapshot.revision,
+      members,
+    }),
+  );
 }

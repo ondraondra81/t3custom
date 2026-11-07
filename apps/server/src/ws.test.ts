@@ -1,3 +1,4 @@
+import * as ProjectGroupsV2 from "./t3custom/ProjectGroupsV2.ts";
 import * as ProjectGroups from "./t3custom/ProjectGroups.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -842,6 +843,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
 
 const layerConfigSources = Layer.mergeAll(
   Layer.mock(ProjectGroups.ProjectGroups)({}),
+  Layer.mock(ProjectGroupsV2.ProjectGroupsV2)({}),
   Keybindings.layer,
   AssetSigner.layer.pipe(Layer.provide(ServerSecretStore.layer)),
   ServerSettings.layer.pipe(

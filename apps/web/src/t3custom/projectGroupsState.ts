@@ -1,3 +1,8 @@
+import { isGroupWorkspaceProject } from "@t3tools/contracts/t3custom/projectGroupsV2";
+import { createProjectGroupsV2Atoms } from "@t3tools/client-runtime/t3custom/projectGroupsV2";
+import type { Project } from "../types";
+import type { ScopedProjectRef } from "@t3tools/contracts";
+import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 import { CommandId, ThreadId } from "@t3tools/contracts";
 import { type ProjectGroupsCoordinateInput } from "@t3tools/contracts/t3custom/projectGroups";
 import { serverEnvironment } from "../state/server";
@@ -8,7 +13,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { createProjectGroupsAtoms } from "@t3tools/client-runtime/t3custom/projectGroups";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId } from "@t3tools/contracts";
-import { type ProjectGroupsCommand } from "@t3tools/contracts/t3custom/projectGroups";
+import { type ProjectGroupsCommand } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import { Atom, AsyncResult } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
@@ -21,7 +26,23 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 const collapsedGroupsSchema = Schema.Array(Schema.String);
 const emptyCollapsedGroups: string[] = [];
 
-const projectGroupsEnvironment = createProjectGroupsAtoms(connectionAtomRuntime);
+const legacyEnvironment = createProjectGroupsAtoms(connectionAtomRuntime);
+const projectGroupsEnvironment = createProjectGroupsV2Atoms(connectionAtomRuntime);
+const ownerSchema = Schema.NullOr(EnvironmentId);
+export function useProjectGroupsOwner() {
+  return useLocalStorage("t3custom:project-groups:owner", null, ownerSchema);
+}
+const legacyStatesAtom = Atom.family((key: string) =>
+  Atom.make((get) =>
+    key === ""
+      ? []
+      : key.split("\n").map((id) => {
+          const environmentId = EnvironmentId.make(id);
+          const result = get(legacyEnvironment.state({ environmentId, input: {} }));
+          return { environmentId, snapshot: AsyncResult.getOrElse(result, () => null) };
+        }),
+  ),
+);
 export function useProjectGroupsEnabled() {
   return useLocalStorage("t3custom:project-groups:enabled", false, Schema.Boolean);
 }
@@ -46,10 +67,39 @@ const statesAtom = Atom.family((key: string) =>
   ),
 );
 
-export function useProjectGroups(configs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>) {
+const presenceAtom = Atom.family((key: string) =>
+  Atom.make(
+    (get) =>
+      new Map(
+        key
+          .split("\n")
+          .filter(Boolean)
+          .map((id) => {
+            const environmentId = EnvironmentId.make(id);
+            return [
+              environmentId,
+              AsyncResult.getOrElse(get(environmentCatalog.stateAtom(environmentId)), () => null)
+                ?.phase === "connected",
+            ] as const;
+          }),
+      ),
+  ),
+);
+export function useProjectGroups(
+  configs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>,
+  projects: ReadonlyMap<string, Project>,
+) {
   const [enabled] = useProjectGroupsEnabled();
-  const states = useAtomValue(
-    statesAtom(
+  const presence = useAtomValue(presenceAtom([...configs.keys()].sort().join("\n")));
+  const primaryId = useAtomValue(primaryEnvironmentIdAtom);
+  const [configuredOwner] = useProjectGroupsOwner();
+  const ownerId = configuredOwner ?? primaryId;
+  const ownerSupported =
+    ownerId !== null &&
+    configs.get(ownerId)?.environment.capabilities?.t3customProjectGroupsV2 === true;
+  const states = useAtomValue(statesAtom(enabled && ownerSupported ? ownerId : ""));
+  const legacyStates = useAtomValue(
+    legacyStatesAtom(
       enabled
         ? [...configs]
             .filter(([, config]) => config.environment.capabilities?.t3customProjectGroups === true)
@@ -135,6 +185,31 @@ export function useProjectGroups(configs: ReadonlyMap<EnvironmentId, Environment
     return result.value.threadId;
   };
   return {
+    environmentLabel: (id: EnvironmentId) => configs.get(id)?.environment.label ?? id,
+    memberLabel: (ref: ScopedProjectRef) =>
+      projects.get(`${ref.environmentId}:${ref.projectId}`)?.title ?? ref.projectId,
+    memberStatus: (ref: ScopedProjectRef) =>
+      !presence.get(ref.environmentId)
+        ? "offline"
+        : projects.has(`${ref.environmentId}:${ref.projectId}`)
+          ? "available"
+          : "missing",
+    isWorkspace: (refs: readonly ScopedProjectRef[]) =>
+      refs.some(
+        (ref) =>
+          isGroupWorkspaceProject(ref.projectId) ||
+          (ref.environmentId === ownerId &&
+            snapshots.get(ownerId)?.workspaces.some((entry) => entry.projectId === ref.projectId)),
+      ),
+    ownerId,
+    ownerSupported,
+    legacyStates: legacyStates.filter(
+      (state) =>
+        state.snapshot?.groups.length &&
+        !snapshots
+          .get(ownerId!)
+          ?.imports.some((entry) => entry.environmentId === state.environmentId),
+    ),
     clearError: () => setError(null),
     coordinate,
     enabled,

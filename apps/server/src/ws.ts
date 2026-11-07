@@ -1,3 +1,4 @@
+import * as ProjectGroupsV2 from "./t3custom/ProjectGroupsV2.ts";
 import { ProjectGroupsError } from "@t3tools/contracts/t3custom/projectGroups";
 import * as ProjectGroups from "./t3custom/ProjectGroups.ts";
 import { OrchestrationDispatchCommandError } from "@t3tools/contracts";
@@ -1480,6 +1481,7 @@ export const layerWsRpc = (
       const checkpointDiffQuery = yield* CheckpointDiffQuery.CheckpointDiffQuery;
       const nativeChildWork = yield* NativeChildWorkQuery.NativeChildWorkQuery;
       const keybindings = yield* Keybindings.Keybindings;
+      const projectGroupsV2 = yield* ProjectGroupsV2.ProjectGroupsV2;
       const projectGroups = yield* ProjectGroups.ProjectGroups;
       const environmentTheme = yield* EnvironmentTheme.EnvironmentThemeService;
       const externalLauncher = yield* ExternalLauncher.ExternalLauncher;
@@ -2052,6 +2054,15 @@ export const layerWsRpc = (
         [WS_METHODS.t3customProjectGroupsSnapshot]: () => projectGroups.snapshot,
         [WS_METHODS.t3customProjectGroupsSubscribe]: () => projectGroups.changes,
         [WS_METHODS.t3customProjectGroupsMutate]: projectGroups.mutate,
+        [WS_METHODS.t3customProjectGroupsV2Coordinate]: (input) =>
+          startup.enqueueCommand(projectGroupsV2.coordinate(input)).pipe(
+            Effect.catchTags({
+              ServerRuntimeStartupError: () => new ProjectGroupsError({ reason: "thread-setup" }),
+            }),
+          ),
+        [WS_METHODS.t3customProjectGroupsV2Snapshot]: () => projectGroupsV2.snapshot,
+        [WS_METHODS.t3customProjectGroupsV2Subscribe]: () => projectGroupsV2.changes,
+        [WS_METHODS.t3customProjectGroupsV2Mutate]: projectGroupsV2.mutate,
         [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: (command) =>
           Effect.annotateCurrentSpan({
             "orchestration_v2.command_id": command.commandId,

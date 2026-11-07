@@ -268,6 +268,7 @@ export const make = Effect.gen(function* () {
       projectCloneTracking: true,
       projectOrganization: true,
       t3customProjectGroups: true,
+      t3customProjectGroupsV2: true,
       ignoredFileListing: true,
       triage: true,
       oneTimeSchedules: true,

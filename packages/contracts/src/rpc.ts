@@ -1,3 +1,4 @@
+import { PROJECT_GROUPS_V2_METHODS, PROJECT_GROUPS_V2_RPCS } from "./t3custom/projectGroupsV2.ts";
 import { PROJECT_GROUPS_METHODS, PROJECT_GROUPS_RPCS } from "./t3custom/projectGroups.ts";
 import {
   OrchestrationV2SearchThreadError,
@@ -409,6 +410,7 @@ import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
   ...PROJECT_GROUPS_METHODS,
+  ...PROJECT_GROUPS_V2_METHODS,
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
@@ -2003,6 +2005,7 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 
 export const WsRpcGroup = RpcGroup.make(
   ...PROJECT_GROUPS_RPCS,
+  ...PROJECT_GROUPS_V2_RPCS,
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,

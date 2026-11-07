@@ -1,3 +1,4 @@
+import { PROJECT_GROUPS_V2_AGGREGATES } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import { PROJECT_GROUPS_AGGREGATES } from "@t3tools/contracts/t3custom/projectGroups";
 import { ORCHESTRATION_V2_WS_METHODS, WS_METHODS, type WsRpcGroup } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -13,6 +14,7 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 // Trace queries and dashboards depend on these labels, including deviations from method prefixes.
 const RPC_AGGREGATES = {
   ...PROJECT_GROUPS_AGGREGATES,
+  ...PROJECT_GROUPS_V2_AGGREGATES,
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: "orchestrationV2",
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",

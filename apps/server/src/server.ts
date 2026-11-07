@@ -1,3 +1,5 @@
+import * as ProjectGroupsV2 from "./t3custom/ProjectGroupsV2.ts";
+import * as GroupWorkspaces from "./t3custom/GroupWorkspaces.ts";
 import * as ProjectGroups from "./t3custom/ProjectGroups.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
@@ -669,6 +671,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ReplayMarkers.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
 ).pipe(
+  Layer.provideMerge(
+    ProjectGroupsV2.layer.pipe(
+      Layer.provide(ProjectionStoreV2.layer),
+      Layer.provide(GroupWorkspaces.layer.pipe(Layer.provide(RuntimeLayer.layerProjectService))),
+    ),
+  ),
   Layer.provideMerge(ProjectGroups.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
   Layer.provideMerge(layerOrchestrationApplication),
   Layer.provideMerge(RuntimeLayer.layerEventInfrastructure),

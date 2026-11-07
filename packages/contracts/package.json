@@ -19,6 +19,10 @@
       "types": "./src/relay.ts",
       "import": "./src/relay.ts"
     },
+    "./t3custom/projectGroupsV2": {
+      "types": "./src/t3custom/projectGroupsV2.ts",
+      "import": "./src/t3custom/projectGroupsV2.ts"
+    },
     "./t3custom/projectGroups": {
       "types": "./src/t3custom/projectGroups.ts",
       "import": "./src/t3custom/projectGroups.ts"

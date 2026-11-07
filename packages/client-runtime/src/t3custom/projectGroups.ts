@@ -26,7 +26,9 @@ export function createProjectGroupsAtoms<R, E>(
   };
 }
 
-export function projectGroupPaths(snapshot: ProjectGroupsSnapshot): ReadonlyMap<string, string> {
+export function projectGroupPaths(
+  snapshot: Pick<ProjectGroupsSnapshot, "groups">,
+): ReadonlyMap<string, string> {
   const names = new Map<string, string>();
   const byId = new Map(snapshot.groups.map((group) => [group.id, group]));
   for (const group of snapshot.groups) {

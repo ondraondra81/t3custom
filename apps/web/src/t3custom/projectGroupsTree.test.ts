@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
-import { type ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroups";
+import { type ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import type { Project } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
@@ -29,18 +29,20 @@ const snapshots = (projects: Project[]) =>
     resolveEnvironmentLabel: (id) => id,
   });
 const tree: ProjectGroupsSnapshot = {
-  version: 1,
+  version: 2,
   revision: 2,
   groups: [
     { id: "root", name: "Minion", parentId: null },
     { id: "child", name: "Nelson", parentId: "root" },
   ],
-  projects: [{ projectId: ProjectId.make("a"), groupId: "child" }],
+  projects: [{ environmentId: mac, projectId: ProjectId.make("a"), groupId: "child" }],
   threads: [],
+  imports: [],
+  workspaces: [],
 };
 
 describe("organized sidebar", () => {
-  it("only allows project drops into writable groups on their owning environment", () => {
+  it("allows projects from other environments while retaining destination permission and workspace guards", () => {
     const [source] = snapshots([project("a")]);
     expect(
       canDropProjects(source!, mac, "root", tree, true, ["application/x-t3custom-project"]),
@@ -55,7 +57,7 @@ describe("organized sidebar", () => {
     ).toBe(false);
     expect(
       canDropProjects(source!, mf1, "root", tree, true, ["application/x-t3custom-project"]),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       canDropProjects(source!, mac, "root", tree, false, ["application/x-t3custom-project"]),
     ).toBe(false);
@@ -88,10 +90,10 @@ describe("organized sidebar", () => {
         true,
         ["application/x-t3custom-project"],
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  it("splits a shared logical folder by environment and placement without sharing collapse identity", () => {
+  it("splits a logical folder by placement, keeping members from different environments together", () => {
     expect(groupRowId(mac, "unassigned")).not.toBe(groupRowId(mac, null));
     const base = snapshots([project("a"), project("b"), project("c", mf1)]);
     const merged = {
@@ -99,20 +101,13 @@ describe("organized sidebar", () => {
       memberProjects: base.flatMap((group) => group.memberProjects),
       memberProjectRefs: base.flatMap((group) => group.memberProjectRefs),
     };
-    const split = splitProjectGroups(
-      [merged],
-      new Map([
-        [mac, tree],
-        [mf1, { ...tree, projects: [] }],
-      ]),
-    );
-    expect(split).toHaveLength(3);
-    expect(new Set(split.map((group) => group.folderId)).size).toBe(3);
-    expect(new Set(split.flatMap(sidebarFolderExpansionKeys)).size).toBe(3);
+    const split = splitProjectGroups([merged], new Map([[mac, tree]]));
+    expect(split).toHaveLength(2);
+    expect(new Set(split.map((group) => group.folderId)).size).toBe(2);
+    expect(new Set(split.flatMap(sidebarFolderExpansionKeys)).size).toBe(2);
     expect(split.map((group) => group.memberProjects.map((member) => member.id))).toEqual([
       ["a"],
-      ["b"],
-      ["c"],
+      ["b", "c"],
     ]);
     expect(split.every((group) => group.projectKey === merged.projectKey)).toBe(true);
   });
@@ -161,7 +156,14 @@ describe("organized sidebar", () => {
   it("moves only bound Scratch threads into groups and leaves uncustomized environments visible", () => {
     const thread = makeThreadFixture({ environmentId: mac, projectId: ProjectId.make("scratch") });
     const state = new Map([
-      [mac, { ...tree, projects: [], threads: [{ threadId: thread.id, groupId: "child" }] }],
+      [
+        mac,
+        {
+          ...tree,
+          projects: [],
+          threads: [{ environmentId: mac, threadId: thread.id, groupId: "child" }],
+        },
+      ],
     ]);
     const groups = splitProjectGroups(
       snapshots([{ ...project("scratch"), isScratch: true }, project("remote", mf1)]),

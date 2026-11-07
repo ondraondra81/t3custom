@@ -539,6 +539,10 @@
       "types": "./src/providerInstanceIds.ts",
       "default": "./src/providerInstanceIds.ts"
     },
+    "./t3custom/projectGroupsV2": {
+      "types": "./src/t3custom/projectGroupsV2.ts",
+      "default": "./src/t3custom/projectGroupsV2.ts"
+    },
     "./t3custom/projectGroups": {
       "types": "./src/t3custom/projectGroups.ts",
       "default": "./src/t3custom/projectGroups.ts"

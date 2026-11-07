@@ -1021,7 +1021,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       );
     },
   });
-  const organizer = useProjectGroups(serverConfigs);
+  const organizer = useProjectGroups(serverConfigs, projectByKey);
   const organizerDrag = useProjectGroupsDrag(organizer);
   const [groupEditor, setGroupEditorState] = useState<GroupEditorTarget | null>(null);
   const setGroupEditor = (target: GroupEditorTarget | null) => {

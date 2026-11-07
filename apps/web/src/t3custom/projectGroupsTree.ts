@@ -1,8 +1,7 @@
+import { projectRefKey, threadRefKey } from "@t3tools/shared/t3custom/projectGroupsV2";
+import type { ProjectGroup } from "@t3tools/contracts/t3custom/projectGroups";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type {
-  ProjectGroup,
-  ProjectGroupsSnapshot,
-} from "@t3tools/contracts/t3custom/projectGroups";
+import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 
@@ -34,13 +33,16 @@ export function splitProjectGroups(
   groups: readonly SidebarProjectSnapshot[],
   snapshots: ReadonlyMap<EnvironmentId, ProjectGroupsSnapshot>,
 ): SidebarProjectSnapshot[] {
+  const owner = [...snapshots][0];
   return groups.flatMap((group) => {
     const buckets = new Map<string, (typeof group.memberProjects)[number][]>();
     for (const member of group.memberProjects) {
-      const snapshot = snapshots.get(member.environmentId);
+      const snapshot = owner?.[1];
       const placement =
-        snapshot?.projects.find((entry) => entry.projectId === member.id)?.groupId ?? null;
-      const key = snapshot ? groupRowId(member.environmentId, placement) : "upstream";
+        snapshot?.projects.find(
+          (entry) => entry.environmentId === member.environmentId && entry.projectId === member.id,
+        )?.groupId ?? null;
+      const key = snapshot ? groupRowId(owner![0], placement) : "upstream";
       const bucket = buckets.get(key) ?? [];
       bucket.push(member);
       buckets.set(key, bucket);
@@ -83,19 +85,37 @@ export function projectGroupsRows(input: {
       });
   }
   const keyOf = (thread: EnvironmentThreadShell) => `${thread.environmentId}:${thread.id}`;
+  const placementKey = (folder: ProjectFolder) =>
+    projectRefKey({ environmentId: folder.group.environmentId, projectId: folder.group.id });
+  const coordinationKey = (thread: EnvironmentThreadShell) =>
+    threadRefKey({ environmentId: thread.environmentId, threadId: thread.id });
   for (const [environmentId, snapshot] of input.snapshots) {
     const envId = environmentRowId(environmentId);
     rows.push({ kind: "environment", id: envId, environmentId, depth: 0 });
-    const folders = input.folders.filter((folder) => folder.group.environmentId === environmentId);
-    const placement = new Map(snapshot.projects.map((entry) => [entry.projectId, entry.groupId]));
-    const coordination = new Map(snapshot.threads.map((entry) => [entry.threadId, entry.groupId]));
-    const activeCoordination = folders.flatMap((folder) =>
-      folder.group.isScratch
-        ? [...folder.threads, ...folder.hiddenThreads].filter((thread) =>
-            coordination.has(thread.id),
-          )
-        : [],
+    const folders = input.folders;
+    const placement = new Map(
+      snapshot.projects.map((entry) => [projectRefKey(entry), entry.groupId]),
     );
+    const coordination = new Map(
+      snapshot.threads.map((entry) => [threadRefKey(entry), entry.groupId]),
+    );
+    const activeCoordination = folders.flatMap((folder) =>
+      [...folder.threads, ...folder.hiddenThreads].filter((thread) =>
+        coordination.has(coordinationKey(thread)),
+      ),
+    );
+    const activeWorkspaceIds = new Set(
+      snapshot.workspaces
+        .filter((workspace) => snapshot.groups.some((group) => group.id === workspace.groupId))
+        .map((workspace) => workspace.projectId),
+    );
+    const hidesWorkspace = (folder: ProjectFolder) =>
+      folder.group.memberProjectRefs.every(
+        (ref) => ref.environmentId === environmentId && activeWorkspaceIds.has(ref.projectId),
+      ) &&
+      [...folder.threads, ...folder.hiddenThreads].every((thread) =>
+        coordination.has(coordinationKey(thread)),
+      );
     const children = new Map<string | null, ProjectGroup[]>();
     for (const group of snapshot.groups) {
       const siblings = children.get(group.parentId) ?? [];
@@ -103,7 +123,9 @@ export function projectGroupsRows(input: {
       children.set(group.parentId, siblings);
     }
     const foldersIn = (id: string | null) =>
-      folders.filter((folder) => (placement.get(folder.group.id) ?? null) === id);
+      folders.filter(
+        (folder) => !hidesWorkspace(folder) && (placement.get(placementKey(folder)) ?? null) === id,
+      );
     const descendantThreads = (id: string): EnvironmentThreadShell[] => {
       const ids = new Set([id]);
       const pending = [id];
@@ -117,11 +139,15 @@ export function projectGroupsRows(input: {
       }
       return folders
         .flatMap((folder) =>
-          ids.has(placement.get(folder.group.id) ?? "")
+          ids.has(placement.get(placementKey(folder)) ?? "")
             ? [...folder.threads, ...folder.hiddenThreads]
             : [],
         )
-        .concat(activeCoordination.filter((thread) => ids.has(coordination.get(thread.id)!)));
+        .concat(
+          activeCoordination.filter((thread) =>
+            ids.has(coordination.get(coordinationKey(thread))!),
+          ),
+        );
     };
     const visit = (group: ProjectGroup | null, depth: number, parentId: string) => {
       const id = groupRowId(environmentId, group?.id ?? null);
@@ -146,7 +172,7 @@ export function projectGroupsRows(input: {
       if (group) {
         for (const child of children.get(group.id) ?? []) visit(child, depth + 1, id);
         for (const thread of activeCoordination)
-          if (coordination.get(thread.id) === group.id)
+          if (coordination.get(coordinationKey(thread)) === group.id)
             rows.push({
               kind: "thread",
               id: keyOf(thread),
@@ -156,13 +182,13 @@ export function projectGroupsRows(input: {
             });
       }
       for (const folder of ownFolders) {
-        const filtered = folder.group.isScratch
-          ? {
-              ...folder,
-              threads: folder.threads.filter((thread) => !coordination.has(thread.id)),
-              hiddenThreads: folder.hiddenThreads.filter((thread) => !coordination.has(thread.id)),
-            }
-          : folder;
+        const filtered = {
+          ...folder,
+          threads: folder.threads.filter((thread) => !coordination.has(coordinationKey(thread))),
+          hiddenThreads: folder.hiddenThreads.filter(
+            (thread) => !coordination.has(coordinationKey(thread)),
+          ),
+        };
         rows.push({
           kind: "folder",
           id: `folder:${folder.group.folderId ?? folder.group.projectKey}`,
@@ -176,7 +202,7 @@ export function projectGroupsRows(input: {
     if (foldersIn(null).length > 0) visit(null, 1, envId);
   }
   for (const folder of input.folders)
-    if (!input.snapshots.has(folder.group.environmentId))
+    if (input.snapshots.size === 0)
       rows.push({
         kind: "folder",
         id: `folder:${folder.group.folderId ?? folder.group.projectKey}`,

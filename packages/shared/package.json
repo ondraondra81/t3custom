@@ -543,6 +543,8 @@
       "types": "./src/speech.ts",
       "import": "./src/speech.ts"
     },
+    "./t3custom/groupCoordination": "./src/t3custom/groupCoordination.ts",
+    "./t3custom/projectGroupsV2": "./src/t3custom/projectGroupsV2.ts",
     "./t3custom/projectGroups": "./src/t3custom/projectGroups.ts",
     "./t3custom/desktop": {
       "types": "./src/t3custom/desktop.ts",

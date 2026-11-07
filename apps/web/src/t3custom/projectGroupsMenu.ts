@@ -1,3 +1,5 @@
+import { projectRefKey } from "@t3tools/shared/t3custom/projectGroupsV2";
+import { randomUUID } from "../lib/utils";
 import type { ContextMenuItem, ThreadId } from "@t3tools/contracts";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { projectGroupPaths } from "@t3tools/client-runtime/t3custom/projectGroups";
@@ -13,15 +15,25 @@ export function projectDestinationMenu(
   controller: ProjectGroupsController,
   project: SidebarProjectSnapshot,
 ): ContextMenuItem[] {
-  const snapshot = controller.snapshots.get(project.environmentId);
-  if (!controller.enabled || !snapshot || project.isScratch) return [];
+  const snapshot = controller.snapshots.get(controller.ownerId!);
+  if (
+    !controller.enabled ||
+    !snapshot ||
+    project.isScratch ||
+    controller.isWorkspace(project.memberProjectRefs)
+  )
+    return [];
   const paths = projectGroupPaths(snapshot);
   const current =
-    snapshot.projects.find((entry) => entry.projectId === project.id)?.groupId ?? null;
+    snapshot.projects.find(
+      (entry) =>
+        projectRefKey(entry) ===
+        projectRefKey({ environmentId: project.environmentId, projectId: project.id }),
+    )?.groupId ?? null;
   const disabled =
     controller.pending ||
     !controller.states.some(
-      (state) => state.environmentId === project.environmentId && state.writable,
+      (state) => state.environmentId === controller.ownerId && state.writable,
     );
   return [
     {
@@ -48,13 +60,13 @@ export async function moveProjectFromMenu(
   if (!action?.startsWith("t3custom:project:")) return false;
   const groupId = action.slice("t3custom:project:".length) || null;
   if (
-    await controller.mutate(project.environmentId, {
+    await controller.mutate(controller.ownerId!, {
       type: "assignProjects",
       groupId,
-      projectIds: project.memberProjectRefs.map((ref) => ref.projectId),
+      projects: project.memberProjectRefs,
     })
   )
-    controller.expand(groupRowId(project.environmentId, groupId));
+    controller.expand(groupRowId(controller.ownerId!, groupId));
   return true;
 }
 
@@ -133,7 +145,56 @@ export async function showProjectGroupMenu(input: {
         },
       ]
     : [item("New group…", () => onEdit(target))];
+  if (!group) {
+    for (const legacy of controller.legacyStates) {
+      if (!legacy.snapshot) continue;
+      const source = legacy.snapshot;
+      items.push(
+        item(
+          `Import existing groups from ${controller.environmentLabel(legacy.environmentId)}…`,
+          async () => {
+            const confirmed = await settlePromise(() =>
+              api.dialogs.confirm(
+                `Copy ${source.groups.length} groups into this organizer? Their names and member assignments are preserved. Use this organizer on your other devices too.`,
+                {},
+              ),
+            );
+            if (confirmed._tag === "Success" && confirmed.value)
+              await mutate({
+                type: "import",
+                environmentId: legacy.environmentId,
+                rootId: randomUUID(),
+                name: `Imported from ${controller.environmentLabel(legacy.environmentId)}`,
+                snapshot: source,
+              });
+          },
+        ),
+      );
+    }
+  }
   if (group) {
+    const members = snapshot.projects.filter((entry) => entry.groupId === group.id);
+    if (members.length)
+      items.push({
+        id: "members",
+        label: "Members",
+        children: members.map((ref) => ({
+          id: `member:${projectRefKey(ref)}`,
+          label: `${controller.memberLabel(ref)} · ${controller.environmentLabel(ref.environmentId)} (${controller.memberStatus(ref)})`,
+          children: [
+            item("Remove from group", () =>
+              mutate({ type: "assignProjects", projects: [ref], groupId: null }),
+            ),
+          ],
+        })),
+      });
+    const workspace = snapshot.workspaces.find((entry) => entry.groupId === group.id);
+    if (workspace)
+      items.push({
+        id: "workspace",
+        label: `Coordination folder: ${workspace.workspaceRoot}`,
+        disabled: true,
+      });
     const siblings = snapshot.groups.filter((entry) => entry.parentId === group.parentId);
     const index = siblings.findIndex((entry) => entry.id === group.id);
     items.push(
@@ -170,18 +231,29 @@ export async function showProjectGroupMenu(input: {
           label:
             input.threads.find(
               (thread) =>
-                thread.environmentId === row.environmentId && thread.id === binding.threadId,
+                thread.environmentId === binding.environmentId && thread.id === binding.threadId,
             )?.title ??
             (binding.pending ? "Pending coordination thread" : "Unavailable coordination thread"),
           children: binding.pending
             ? [
                 item("Retry setup", () => onCoordinate(target, binding.threadId)),
                 item("Cancel pending setup", () =>
-                  mutate({ type: "assignThread", threadId: binding.threadId, groupId: null }),
+                  mutate({
+                    type: "assignThread",
+                    environmentId: binding.environmentId,
+                    threadId: binding.threadId,
+                    groupId: null,
+                  }),
                 ),
               ]
             : destinations(
-                (groupId) => mutate({ type: "assignThread", threadId: binding.threadId, groupId }),
+                (groupId) =>
+                  mutate({
+                    type: "assignThread",
+                    environmentId: binding.environmentId,
+                    threadId: binding.threadId,
+                    groupId,
+                  }),
                 binding.groupId,
                 "No group (keep thread)",
               ),
@@ -193,7 +265,7 @@ export async function showProjectGroupMenu(input: {
         async () => {
           const confirmed = await settlePromise(() =>
             api.dialogs.confirm(
-              `Remove “${group.name}”? Projects, subgroups and threads move to its parent. Nothing is deleted.`,
+              `Remove “${group.name}”? Projects, subgroups and threads move to its parent. The coordination folder and AGENTS.md are kept; its project remains accessible in Unassigned. Nothing is deleted.`,
               { variant: "destructive" },
             ),
           );

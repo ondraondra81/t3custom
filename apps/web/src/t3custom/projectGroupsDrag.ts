@@ -1,6 +1,8 @@
+import { isGroupWorkspaceProject } from "@t3tools/contracts/t3custom/projectGroupsV2";
+import { projectRefKey } from "@t3tools/shared/t3custom/projectGroupsV2";
 import { useState, type DragEvent } from "react";
 import type { EnvironmentId } from "@t3tools/contracts";
-import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroups";
+import type { ProjectGroupsSnapshot } from "@t3tools/contracts/t3custom/projectGroupsV2";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import type { ProjectGroupsController } from "./projectGroupsState";
 import { groupRowId } from "./projectGroupsTree";
@@ -21,13 +23,18 @@ export function canDropProjects(
     snapshot &&
     source &&
     !source.isScratch &&
+    !source.memberProjectRefs.some(
+      (ref) =>
+        isGroupWorkspaceProject(ref.projectId) ||
+        (ref.environmentId === environmentId &&
+          snapshot.workspaces.some((entry) => entry.projectId === ref.projectId)),
+    ) &&
     source.memberProjectRefs.length > 0 &&
-    source.memberProjectRefs.every((ref) => ref.environmentId === environmentId) &&
     (groupId === null || snapshot.groups.some((group) => group.id === groupId)) &&
     source.memberProjectRefs.some(
       (ref) =>
-        (snapshot.projects.find((entry) => entry.projectId === ref.projectId)?.groupId ?? null) !==
-        groupId,
+        (snapshot.projects.find((entry) => projectRefKey(entry) === projectRefKey(ref))?.groupId ??
+          null) !== groupId,
     ),
   );
 }
@@ -45,9 +52,16 @@ export function useProjectGroupsDrag(controller: ProjectGroupsController) {
   };
   return {
     sourceProps: (project: SidebarProjectSnapshot) => ({
-      draggable: !project.isScratch && writable(project.environmentId),
+      draggable:
+        !controller.isWorkspace(project.memberProjectRefs) &&
+        !project.isScratch &&
+        Boolean(controller.ownerId && writable(controller.ownerId)),
       onDragStart: (event: DragEvent<HTMLButtonElement>) => {
-        if (project.isScratch || !writable(project.environmentId)) {
+        if (
+          controller.isWorkspace(project.memberProjectRefs) ||
+          project.isScratch ||
+          !(controller.ownerId && writable(controller.ownerId))
+        ) {
           event.preventDefault();
           return;
         }
@@ -94,7 +108,7 @@ export function useProjectGroupsDrag(controller: ProjectGroupsController) {
             await controller.mutate(environmentId, {
               type: "assignProjects",
               groupId,
-              projectIds: source.memberProjectRefs.map((ref) => ref.projectId),
+              projects: source.memberProjectRefs,
             })
           )
             controller.expand(groupRowId(environmentId, groupId));

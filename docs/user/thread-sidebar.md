@@ -335,3 +335,19 @@ A snoozed thread keeps working and stays hidden until its wake time, even while
 its agent wakes itself for background work. It comes back early for an approval,
 a new question, a failed run, or a message or answer you send. You can snooze an existing
 question and answer when the thread wakes; the question stays unanswered.
+
+## T3 Custom project groups
+
+Enable **Settings → Labs → Project groups** and select a **Group organizer**. Choose the same
+environment on your devices to see the same tree. Drag projects from any connected environment
+into groups, or use a project's **Move to group** menu. The organizer must be online for edits.
+Changing it selects another tree; it does not move your groups.
+
+Use the organizer menu to import groups from earlier versions. Imports preserve each source as
+a separate root. Offline or missing members stay in their group; its **Members** menu lets you
+remove them without deleting a project.
+
+**New coordination thread** uses the group's persistent folder and its own `AGENTS.md`. Find the
+folder path in the group menu and edit that file to set shared instructions. New coordination
+threads reuse the folder; older Scratch threads retain their existing working directories.
+Member repositories keep their own instructions. Removing a group keeps its folder and threads.

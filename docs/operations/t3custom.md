@@ -3,7 +3,23 @@
 The fork's integration branch is `custom`; `upstream` points to `pingdotgg/t3code`.
 Keep the feature's code under `t3custom` modules and the upstream integration edits small.
 The Labs switch hides the organizer without deleting groups or coordination threads.
-Each server stores its own tree under its configured state directory; Mac and MF1 do not replicate trees.
+Select one **Group organizer** in Labs on every client. It stores the shared tree in
+`userdata/t3custom/sidebar-groups.v2.json`; membership uses environment and project IDs.
+The owner must be connected for edits and coordination. Other member servers can remain official T3.
+Switching the organizer selects its own tree, without copying or merging data.
+
+Import existing environment-local trees explicitly from the organizer menu. Each source gets its
+own root group, even if names match, and can be imported only once. Local imports freeze v1 writes;
+the source file remains available for recovery. Older clients receive an upgrade-required error
+when editing that source. Remote imports copy a snapshot; they do not change the remote server.
+Finish or cancel pending v1 coordination setup before importing. If environment identity changes
+on reinstall, old member references remain offline and must be removed and assigned again.
+
+Each group's new coordination threads share `<T3 home>/groups/<hash of group ID>`. Its `AGENTS.md`
+is created exclusively on first use and never overwritten. Renames preserve the path; deletion
+preserves the directory and project, accessible under Unassigned. Earlier Scratch threads keep
+their original working directories. Instructions from member repositories are not inherited:
+read them in their own working directories, and delegate work on remote repositories to that host.
 
 ## First Apple Silicon preview
 
@@ -44,7 +60,7 @@ Our workflow has no upstream deployment secrets and never publishes the official
 
 ## Separate MF1 server
 
-An official MF1 server remains usable from the custom desktop, but cannot store groups.
+An official MF1 server can supply member projects while the Custom desktop owns the group tree. It cannot itself be the organizer.
 Deploying the fork there is a separate operation after desktop acceptance; do not replace the
 live workshop server as part of testing this app.
 

@@ -1,3 +1,4 @@
+import { PROJECT_GROUPS_V2_SCOPES } from "./t3custom/projectGroupsV2.ts";
 import { PROJECT_GROUPS_SCOPES } from "./t3custom/projectGroups.ts";
 import * as Schema from "effect/Schema";
 import { GitPreparePullRequestThreadInput, GitRunStackedActionInput } from "./git.ts";
@@ -17,6 +18,7 @@ import { WS_METHODS } from "./rpc.ts";
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
   ...PROJECT_GROUPS_SCOPES,
+  ...PROJECT_GROUPS_V2_SCOPES,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
   [WS_METHODS.previewStopLocalServer]: AuthTerminalOperateScope,

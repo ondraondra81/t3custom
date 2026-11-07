@@ -29,6 +29,7 @@ import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 
 const Document = Schema.Struct({
   snapshot: ProjectGroupsSnapshot,
+  readOnly: Schema.optionalKey(Schema.Boolean),
   pendingLaunches: Schema.optionalKey(Schema.Array(OrchestrationV2ThreadLaunchInput)),
   receipts: Schema.Array(Schema.Struct({ id: Schema.String, request: Schema.String })),
 });
@@ -47,6 +48,7 @@ export class ProjectGroups extends Context.Service<
     readonly coordinate: (
       input: ProjectGroupsCoordinateInput,
     ) => Effect.Effect<{ threadId: ThreadId }, ProjectGroupsError>;
+    readonly freeze: (revision: number) => Effect.Effect<ProjectGroupsSnapshot, ProjectGroupsError>;
     readonly snapshot: Effect.Effect<ProjectGroupsSnapshot, ProjectGroupsError>;
     readonly changes: Stream.Stream<ProjectGroupsSnapshot, ProjectGroupsError>;
     readonly mutate: (
@@ -95,12 +97,27 @@ const make = Effect.gen(function* () {
     cached = document;
     yield* PubSub.publish(pubsub, document.snapshot);
   }, Effect.uninterruptible);
+  const freeze = Effect.fn("ProjectGroups.freeze")(
+    function* (revision: number) {
+      const document = yield* read();
+      if (document.snapshot.revision !== revision)
+        return yield* new ProjectGroupsError({ reason: "conflict" });
+      if (document.snapshot.threads.some((entry) => entry.pending))
+        return yield* new ProjectGroupsError({ reason: "thread-setup" });
+      yield* save({ ...document, readOnly: true });
+      return document.snapshot;
+    },
+    semaphore.withPermits(1),
+    Effect.uninterruptible,
+  );
   const snapshot = semaphore.withPermits(1)(
     read().pipe(Effect.map((document) => document.snapshot)),
   );
   const mutate = Effect.fn("ProjectGroups.mutate")(
     function* (input: ProjectGroupsMutation) {
       const document = yield* read();
+      if (document.readOnly)
+        return yield* new ProjectGroupsError({ reason: "unsupported-version" });
       const request = yield* encodeMutation(input).pipe(Effect.mapError(storageError));
       const receipt = document.receipts.find((entry) => entry.id === input.mutationId);
       if (receipt) {
@@ -146,6 +163,8 @@ const make = Effect.gen(function* () {
   const prepareCoordination = Effect.fn("ProjectGroups.prepareCoordination")(
     function* (input: ProjectGroupsCoordinateInput) {
       const document = yield* read();
+      if (document.readOnly)
+        return yield* new ProjectGroupsError({ reason: "unsupported-version" });
       const existing = document.snapshot.threads.find((entry) => entry.threadId === input.threadId);
       const pending = document.pendingLaunches?.find((entry) => entry.threadId === input.threadId);
       if (existing && !existing.pending) return null;
@@ -243,7 +262,7 @@ const make = Effect.gen(function* () {
       );
     }),
   );
-  return ProjectGroups.of({ snapshot, mutate, changes, coordinate });
+  return ProjectGroups.of({ snapshot, mutate, changes, coordinate, freeze });
 });
 
 export const layer = Layer.effect(ProjectGroups, make);
